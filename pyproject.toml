@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tft-match-notes"
+version = "0.1.0"
+description = "Pull recent TFT matches from the Riot Games API, enrich via CommunityDragon, and sync to Notion."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx",
+    "notion-client",
+    "python-dotenv",
+]
+
+[project.scripts]
+tft-match-notes = "src.main:main"
+
+[tool.setuptools]
+packages = ["src"]
