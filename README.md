@@ -92,7 +92,9 @@ tft-match-notes/
 | **Level** | Number | Final Tactician level |
 | **Last Round** | Number | Round eliminated |
 | **Traits** | Multi-select | Active traits |
-| **Augments** | Multi-select | Chosen augments |
+| **Augments** | Text | Chosen augments |
+| **Board** | Text | Final board units, star levels, and equipped items (from `units` via CommunityDragon) |
+| **Notes** | Text | Manual post-game notes |
 | **Tags** | Multi-select | Manual review tags (e.g., `bad-econ`, `contested`, `highroll`) |
 
 ### Page Body Template
