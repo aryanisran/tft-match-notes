@@ -9,6 +9,7 @@ tft-match-notes/
 ├── .env                    # Secret keys & config (gitignored; copy from .env.example)
 ├── .env.example            # Template for required environment variables
 ├── .gitignore              # Ignores .env, caches, virtualenvs, and data/cdragon_cache.json
+├── LICENSE                 # MIT License
 ├── pyproject.toml          # Project metadata, dependencies, and CLI entrypoint
 ├── README.md               # Setup guide, Riot API notes, and Notion DB schema
 │
@@ -172,3 +173,11 @@ After installing dev dependencies (`pip install -e ".[dev]"`), run the offline u
 ```powershell
 pytest -v
 ```
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+## Legal
+
+> TFT Match Notes isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
