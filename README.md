@@ -1,6 +1,6 @@
 # TFT Match Notes
 
-Automatically pull recent **Teamfight Tactics (TFT)** matches from the Riot Games API, enrich internal IDs with human-readable names and icons via CommunityDragon, and create structured match pages in a **Notion Database** for post-game review and note-taking.
+Automatically pull recent **Teamfight Tactics (TFT)** matches from the Riot Games API, enrich internal IDs with human-readable names via CommunityDragon, and create structured match pages in a **Notion Database** for post-game review and note-taking.
 
 ## Project Structure
 
@@ -16,14 +16,22 @@ tft-match-notes/
 │   ├── .gitkeep            # Keeps data/ tracked in git
 │   └── cdragon_cache.json  # Cached CommunityDragon ID-to-name mappings (generated at runtime)
 │
-└── src/
-    ├── __init__.py         # Package metadata
-    ├── main.py             # CLI entrypoint: fetch -> map -> deduplicate -> push
-    ├── config.py           # Loads & validates .env configuration
-    ├── riot_client.py      # Riot API client with rate-limit handling
-    ├── cdragon.py          # CommunityDragon fetcher, cache, and ID translator
-    ├── formatter.py        # Converts MatchDto into Notion properties & page blocks
-    └── notion_sync.py      # Queries Notion DB for existing Match IDs & creates pages
+├── src/
+│   ├── __init__.py         # Package metadata
+│   ├── main.py             # CLI entrypoint: fetch -> map -> deduplicate -> push
+│   ├── config.py           # Loads & validates .env configuration
+│   ├── riot_client.py      # Riot API client with rate-limit handling
+│   ├── cdragon.py          # CommunityDragon fetcher, cache, and ID translator
+│   ├── formatter.py        # Converts MatchDto into Notion properties & page blocks
+│   └── notion_sync.py      # Queries Notion DB for existing Match IDs & creates pages
+│
+└── tests/
+    ├── test_cdragon.py     # CommunityDragon parser, caching, and ID fallback tests
+    ├── test_config.py      # Environment validation and normalization tests
+    ├── test_formatter.py   # Notion property and page block formatting tests
+    ├── test_main.py        # Sync orchestration, deduplication, and dry-run tests
+    ├── test_notion_sync.py # Notion v3 data source & legacy DB query/create tests
+    └── test_riot_client.py # Riot routing, pacing, and retry handling tests
 ```
 
 ## Prerequisites
@@ -49,6 +57,12 @@ tft-match-notes/
    pip install -e .
    ```
 
+   To also install `pytest` for running the test suite:
+
+   ```powershell
+   pip install -e ".[dev]"
+   ```
+
 3. **Configure environment variables:**
 
    Copy `.env.example` to `.env` and fill in your credentials:
@@ -62,10 +76,11 @@ tft-match-notes/
    | `RIOT_API_KEY` | Yes | Riot Games API key sent via the `X-Riot-Token` header. |
    | `RIOT_GAME_NAME` | Yes | Your Riot ID game name (before the `#`). |
    | `RIOT_TAG_LINE` | Yes | Your Riot ID tag line (after the `#`, without `#`). |
-   | `RIOT_REGION` | Yes | Regional routing for `ACCOUNT-V1` & `TFT-MATCH-V1` (`americas`, `europe`, `asia`, or `sea`). |
+   | `RIOT_REGION` | Yes | Regional routing for `TFT-MATCH-V1` (`americas`, `europe`, `asia`, or `sea`; `sea` automatically routes `ACCOUNT-V1` lookups through `asia`). |
    | `RIOT_PLATFORM` | No | Platform routing for optional rank/LP lookups via `TFT-SUMMONER-V1` & `TFT-LEAGUE-V1` (e.g., `na1`, `euw1`, `kr`, `sg2`). |
    | `NOTION_TOKEN` | Yes | Secret token for your Notion Internal Integration. |
    | `NOTION_DATABASE_ID` | Yes | ID of the Notion database to sync match pages into. |
+   | `CDRAGON_CACHE_PATH` | No | Custom path for the CommunityDragon cache JSON (default: `data/cdragon_cache.json`). |
 
 ## Riot API Notes
 
@@ -97,15 +112,18 @@ tft-match-notes/
 | **Notes** | Text | Manual post-game notes |
 | **Tags** | Multi-select | Manual review tags (e.g., `bad-econ`, `contested`, `highroll`) |
 
+> **Schema flexibility:** `NotionSync` automatically resolves Notion API `2025-09-03` data source IDs, detects your database's `title` property name (whether `Title`, `Game`, etc.), adapts to column types (e.g., `Augments` as Text or Multi-select), and safely skips any property not present in your database.
+
 ### Page Body Template
 
-Each synced match page will include:
-- **Final Board Summary:** Units, star levels, and equipped items translated via CommunityDragon.
-- **Post-Game Review Prompts:** Empty sections for *Game Plan*, *Augment / Pivot Decisions*, and *Mistakes & Takeaways*.
+Each synced match page includes:
+- **Match Summary:** Placement, level, last round, duration, gold left, eliminations, total damage to players, active traits with counts, and augments.
+- **Final Board:** Units sorted by star tier and rarity with equipped items translated via CommunityDragon.
+- **Post-Game Review:** Empty sections for *Game Plan*, *Augment / Pivot Decisions*, and *Mistakes & Takeaways*.
 
-## Planned CLI Usage
+## Usage
 
-Once implementation is complete, you will be able to run the sync pipeline with:
+Run the sync pipeline with:
 
 ```powershell
 python -m src.main
@@ -115,4 +133,42 @@ Or via the installed console script:
 
 ```powershell
 tft-match-notes
+```
+
+### CLI Options
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--count N` | `20` | Number of recent matches to fetch (`1`–`100`). |
+| `--start N` | `0` | Match history pagination offset. |
+| `--dry-run` | `false` | Fetch, deduplicate, and print match previews without creating Notion pages. |
+| `--refresh-cdragon` | `false` | Force refresh the local `data/cdragon_cache.json` cache (7-day TTL by default). |
+| `-v`, `--verbose` | `false` | Enable debug logging. |
+
+### Examples
+
+Preview the 3 most recent unsynced matches without writing to Notion:
+
+```powershell
+python -m src.main --dry-run --count 3
+```
+
+Sync your 5 most recent matches (skipping any `Match ID` already in Notion):
+
+```powershell
+python -m src.main --count 5
+```
+
+Force-refresh CommunityDragon mappings after a new TFT patch/set:
+
+```powershell
+python -m src.main --refresh-cdragon --count 10
+```
+
+## Running Tests
+
+After installing dev dependencies (`pip install -e ".[dev]"`), run the offline unit test suite:
+
+```powershell
+pytest -v
 ```
