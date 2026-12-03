@@ -1,0 +1,166 @@
+"""Unit tests for `src.formatter`."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from src.cdragon import CDragonMapper
+from src.formatter import (
+    build_rich_text,
+    extract_participant,
+    format_match_blocks,
+    format_match_properties,
+    parse_patch,
+    sanitize_select_option,
+)
+
+
+def _make_mapper(tmp_path: Path) -> CDragonMapper:
+    mapper = CDragonMapper(cache_path=tmp_path / "unused.json")
+    mapper._apply_mappings(
+        {
+            "champions": {
+                "TFT13_Jinx": "Jinx",
+                "TFT13_Illaoi": "Illaoi",
+            },
+            "traits": {
+                "TFT13_Sniper": "Sniper",
+                "TFT13_Sentinel": "Sentinel",
+                "TFT13_Inactive": "Inactive",
+            },
+            "items": {
+                "TFT_Item_GuinsoosRageblade": "Guinsoo's Rageblade",
+                "TFT_Item_WarmogsArmor": "Warmog's Armor",
+            },
+            "augments": {
+                "TFT13_Augment_SniperCrest": "Sniper Crest",
+                "TFT13_Augment_Econ": "Rich Get Richer",
+            },
+        }
+    )
+    return mapper
+
+
+def _sample_match() -> dict:
+    return {
+        "metadata": {"match_id": "SG2_123456"},
+        "info": {
+            "game_datetime": 1733270400000,  # 2024-12-04T00:00:00+00:00
+            "game_version": "Linux Version 14.23.636.9826 (Nov 18 2024/15:08:52) [PUBLIC] <Releases/14.23>",
+            "participants": [
+                {
+                    "puuid": "other-puuid",
+                    "placement": 8,
+                },
+                {
+                    "puuid": "my-puuid",
+                    "placement": 2,
+                    "level": 9,
+                    "last_round": 35,
+                    "time_eliminated": 1985.4,
+                    "gold_left": 14,
+                    "players_eliminated": 3,
+                    "total_damage_to_players": 142,
+                    "augments": [
+                        "TFT13_Augment_SniperCrest",
+                        "TFT13_Augment_Econ",
+                    ],
+                    "traits": [
+                        {"name": "TFT13_Inactive", "num_units": 1, "style": 0, "tier_current": 0},
+                        {"name": "TFT13_Sentinel", "num_units": 2, "style": 1, "tier_current": 1},
+                        {"name": "TFT13_Sniper", "num_units": 4, "style": 3, "tier_current": 2},
+                    ],
+                    "units": [
+                        {
+                            "character_id": "TFT13_Illaoi",
+                            "tier": 2,
+                            "rarity": 3,
+                            "itemNames": ["TFT_Item_WarmogsArmor"],
+                        },
+                        {
+                            "character_id": "TFT13_Jinx",
+                            "tier": 2,
+                            "rarity": 4,
+                            "itemNames": ["TFT_Item_GuinsoosRageblade"],
+                        },
+                    ],
+                },
+            ],
+        },
+    }
+
+
+def test_parse_patch_and_helpers() -> None:
+    assert parse_patch("Version 14.23.1 <Releases/14.23>") == "14.23"
+    assert parse_patch("Version 15.2.1") == "15.2"
+    assert parse_patch("") == "Unknown"
+    assert sanitize_select_option("  A, B, C  ") == "A B C"
+    assert len(build_rich_text("x" * 4500)) == 3
+    assert build_rich_text("") == []
+
+
+def test_extract_participant_raises_when_missing() -> None:
+    with pytest.raises(ValueError, match="missing-puuid"):
+        extract_participant(_sample_match(), "missing-puuid")
+
+
+def test_format_match_properties_maps_schema_and_filters_unknown(tmp_path: Path) -> None:
+    mapper = _make_mapper(tmp_path)
+    schema_types = {
+        "Game": "title",
+        "Match ID": "rich_text",
+        "Date": "date",
+        "Placement": "number",
+        "Patch": "select",
+        "Level": "number",
+        "Last Round": "number",
+        "Traits": "multi_select",
+        "Augments": "rich_text",
+        "Board": "rich_text",
+        "Notes": "rich_text",
+        "Tags": "multi_select",
+    }
+
+    props = format_match_properties(
+        _sample_match(),
+        "my-puuid",
+        mapper,
+        title_property="Game",
+        property_types=schema_types,
+    )
+
+    assert props["Game"]["title"][0]["text"]["content"] == "#2 — Sniper / Sentinel"
+    assert props["Match ID"]["rich_text"][0]["text"]["content"] == "SG2_123456"
+    assert props["Date"]["date"]["start"] == "2024-12-04T00:00:00+00:00"
+    assert props["Placement"]["number"] == 2
+    assert props["Patch"]["select"]["name"] == "14.23"
+    assert props["Level"]["number"] == 9
+    assert props["Last Round"]["number"] == 35
+    assert [t["name"] for t in props["Traits"]["multi_select"]] == ["Sniper", "Sentinel"]
+    assert props["Augments"]["rich_text"][0]["text"]["content"] == "Sniper Crest, Rich Get Richer"
+    assert props["Board"]["rich_text"][0]["text"]["content"] == (
+        "Jinx 2★ [Guinsoo's Rageblade]\nIllaoi 2★ [Warmog's Armor]"
+    )
+    assert "Notes" not in props
+    assert "Tags" not in props
+
+
+def test_format_match_blocks_includes_summary_board_and_review_prompts(tmp_path: Path) -> None:
+    mapper = _make_mapper(tmp_path)
+    blocks = format_match_blocks(_sample_match(), "my-puuid", mapper)
+
+    texts = []
+    for block in blocks:
+        btype = block["type"]
+        texts.append("".join(rt["text"]["content"] for rt in block[btype]["rich_text"]))
+
+    assert "Match Summary" in texts
+    assert "Final Board" in texts
+    assert "Post-Game Review" in texts
+    assert "Game Plan" in texts
+    assert "Augment / Pivot Decisions" in texts
+    assert "Mistakes & Takeaways" in texts
+    assert any("Active Traits: 4 Sniper, 2 Sentinel" in t for t in texts)
+    assert any("Jinx 2★ [Guinsoo's Rageblade]" in t for t in texts)
