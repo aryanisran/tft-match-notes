@@ -2,6 +2,9 @@
 
 Automatically pull recent **Teamfight Tactics (TFT)** matches from the Riot Games API, enrich internal IDs with human-readable names via CommunityDragon, and create structured match pages in a **Notion Database** for post-game review and note-taking.
 
+<img width="957" height="856" alt="image" src="https://github.com/user-attachments/assets/bb2e9aba-7c79-46b3-b03b-dfb57fea3d4e" />
+
+
 ## Project Structure
 
 ```text
