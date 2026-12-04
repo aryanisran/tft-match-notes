@@ -109,7 +109,7 @@ tft-match-notes/
 | **Placement** | Number | 1–8 |
 | **Patch** | Select | Game version (`info.game_version`) |
 | **Level** | Number | Final Tactician level |
-| **Last Round** | Number | Round eliminated |
+| **Last Round** | Text | Stage and round eliminated (e.g., `6-4`) |
 | **Traits** | Multi-select | Active traits |
 | **Augments** | Text | Chosen augments |
 | **Board** | Text | Final board units, star levels, and equipped items (from `units` via CommunityDragon) |

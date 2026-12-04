@@ -10,6 +10,7 @@ from src.cdragon import CDragonMapper
 from src.formatter import (
     build_rich_text,
     extract_participant,
+    format_last_round,
     format_match_blocks,
     format_match_properties,
     parse_patch,
@@ -101,6 +102,24 @@ def test_parse_patch_and_helpers() -> None:
     assert build_rich_text("") == []
 
 
+def test_format_last_round() -> None:
+    assert format_last_round(None) == "N/A"
+    assert format_last_round(0) == "N/A"
+    assert format_last_round(-1) == "N/A"
+    assert format_last_round(1) == "1-1"
+    assert format_last_round(3) == "1-3"
+    assert format_last_round(4) == "2-1"
+    assert format_last_round(10) == "2-7"
+    assert format_last_round(11) == "3-1"
+    assert format_last_round(17) == "3-7"
+    assert format_last_round(18) == "4-1"
+    assert format_last_round(31) == "5-7"
+    assert format_last_round(32) == "6-1"
+    assert format_last_round(35) == "6-4"
+    assert format_last_round(38) == "6-7"
+    assert format_last_round(39) == "7-1"
+
+
 def test_extract_participant_raises_when_missing() -> None:
     with pytest.raises(ValueError, match="missing-puuid"):
         extract_participant(_sample_match(), "missing-puuid")
@@ -115,7 +134,7 @@ def test_format_match_properties_maps_schema_and_filters_unknown(tmp_path: Path)
         "Placement": "number",
         "Patch": "select",
         "Level": "number",
-        "Last Round": "number",
+        "Last Round": "rich_text",
         "Traits": "multi_select",
         "Augments": "rich_text",
         "Board": "rich_text",
@@ -137,7 +156,7 @@ def test_format_match_properties_maps_schema_and_filters_unknown(tmp_path: Path)
     assert props["Placement"]["number"] == 2
     assert props["Patch"]["select"]["name"] == "14.23"
     assert props["Level"]["number"] == 9
-    assert props["Last Round"]["number"] == 35
+    assert props["Last Round"]["rich_text"][0]["text"]["content"] == "6-4"
     assert [t["name"] for t in props["Traits"]["multi_select"]] == ["Sniper", "Sentinel"]
     assert props["Augments"]["rich_text"][0]["text"]["content"] == "Sniper Crest, Rich Get Richer"
     assert props["Board"]["rich_text"][0]["text"]["content"] == (
@@ -145,6 +164,30 @@ def test_format_match_properties_maps_schema_and_filters_unknown(tmp_path: Path)
     )
     assert "Notes" not in props
     assert "Tags" not in props
+
+
+def test_format_match_properties_last_round_property_types(tmp_path: Path) -> None:
+    mapper = _make_mapper(tmp_path)
+    match = _sample_match()
+
+    default_props = format_match_properties(match, "my-puuid", mapper)
+    assert default_props["Last Round"]["rich_text"][0]["text"]["content"] == "6-4"
+
+    select_props = format_match_properties(
+        match,
+        "my-puuid",
+        mapper,
+        property_types={"Last Round": "select"},
+    )
+    assert select_props["Last Round"]["select"]["name"] == "6-4"
+
+    number_props = format_match_properties(
+        match,
+        "my-puuid",
+        mapper,
+        property_types={"Last Round": "number"},
+    )
+    assert number_props["Last Round"]["number"] == 35
 
 
 def test_format_match_blocks_includes_summary_board_and_review_prompts(tmp_path: Path) -> None:
@@ -162,5 +205,6 @@ def test_format_match_blocks_includes_summary_board_and_review_prompts(tmp_path:
     assert "Game Plan" in texts
     assert "Augment / Pivot Decisions" in texts
     assert "Mistakes & Takeaways" in texts
+    assert any("Last Round: 6-4" in t for t in texts)
     assert any("Active Traits: 4 Sniper, 2 Sentinel" in t for t in texts)
     assert any("Jinx 2★ [Guinsoo's Rageblade]" in t for t in texts)

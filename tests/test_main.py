@@ -40,7 +40,7 @@ class _FakeNotionSync:
             "Placement": "number",
             "Patch": "select",
             "Level": "number",
-            "Last Round": "number",
+            "Last Round": "rich_text",
             "Traits": "multi_select",
             "Augments": "rich_text",
             "Board": "rich_text",

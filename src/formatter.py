@@ -70,6 +70,21 @@ def format_duration(seconds: float | int | None) -> str:
     return f"{minutes}:{rem:02d}"
 
 
+def format_last_round(last_round: int | None) -> str:
+    """Convert Riot's 1-based `last_round` index into `Stage-Round` (Stage 1: 1-3, others: X-7)."""
+    if last_round is None:
+        return "N/A"
+    round_index = int(last_round)
+    if round_index <= 0:
+        return "N/A"
+    if round_index <= 3:
+        return f"1-{round_index}"
+    offset = round_index - 4
+    stage = 2 + (offset // 7)
+    round_in_stage = 1 + (offset % 7)
+    return f"{stage}-{round_in_stage}"
+
+
 def format_unit_line(unit: dict[str, Any], mapper: CDragonMapper) -> str:
     """Format a single `UnitDto` into a readable line with star level and items."""
     champ_name = mapper.translate_champion(str(unit.get("character_id", "")))
@@ -155,6 +170,7 @@ def format_match_properties(
     placement = int(participant.get("placement") or 0)
     level = int(participant.get("level") or 0)
     last_round = int(participant.get("last_round") or 0)
+    last_round_text = format_last_round(last_round)
     patch = parse_patch(info.get("game_version"))
     iso_date = _format_iso_datetime(info.get("game_datetime"))
 
@@ -190,10 +206,21 @@ def format_match_properties(
     else:
         properties["Patch"] = {"select": {"name": sanitize_select_option(patch) or "Unknown"}}
 
-    if _prop_type("Last Round", "number") == "rich_text":
-        properties["Last Round"] = {"rich_text": build_rich_text(str(last_round))}
-    else:
+    last_round_type = _prop_type("Last Round", "rich_text")
+    if last_round_type == "number":
+        logger.warning(
+            "Notion 'Last Round' property is type 'number'; writing raw round %d instead of %r. "
+            "Change the Notion column to Text or Select to display Stage-Round.",
+            last_round,
+            last_round_text,
+        )
         properties["Last Round"] = {"number": last_round}
+    elif last_round_type == "select":
+        properties["Last Round"] = {
+            "select": {"name": sanitize_select_option(last_round_text) or "N/A"}
+        }
+    else:
+        properties["Last Round"] = {"rich_text": build_rich_text(last_round_text)}
 
     if _prop_type("Traits", "multi_select") == "rich_text":
         properties["Traits"] = {"rich_text": build_rich_text(", ".join(active_trait_names))}
@@ -269,7 +296,7 @@ def format_match_blocks(
 
     placement = int(participant.get("placement") or 0)
     level = int(participant.get("level") or 0)
-    last_round = int(participant.get("last_round") or 0)
+    last_round_display = format_last_round(participant.get("last_round"))
     duration = format_duration(participant.get("time_eliminated"))
     gold_left = participant.get("gold_left")
     players_eliminated = participant.get("players_eliminated")
@@ -283,7 +310,7 @@ def format_match_blocks(
     blocks: list[dict[str, Any]] = [
         _heading_block(2, "Match Summary"),
         _bullet_block(
-            f"Placement: #{placement} | Level: {level} | Last Round: {last_round} | Duration: {duration}"
+            f"Placement: #{placement} | Level: {level} | Last Round: {last_round_display} | Duration: {duration}"
         ),
         _bullet_block(
             f"Gold Left: {gold_left if gold_left is not None else 'N/A'} | "
