@@ -58,6 +58,10 @@ def test_humanize_internal_id_formats_unmapped_ids() -> None:
     assert humanize_internal_id("TFT_Item_GuinsoosRageblade") == "Guinsoos Rageblade"
     assert humanize_internal_id("Set8_Brawler") == "Brawler"
     assert humanize_internal_id("TFT9_Augment_CyberneticImplants1") == "Cybernetic Implants 1"
+    assert humanize_internal_id("DA_19_Elderwood") == "Elderwood"
+    assert humanize_internal_id("DA_FocusedFire") == "Focused Fire"
+    assert humanize_internal_id("DA_19_Item_TestItem") == "Test Item"
+    assert humanize_internal_id("DarkFlight") == "Dark Flight"
 
 
 def test_mapper_fetches_caches_and_reuses_fresh_cache(tmp_path: Path) -> None:

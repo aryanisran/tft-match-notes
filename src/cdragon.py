@@ -17,7 +17,7 @@ CDRAGON_TFT_URL = "https://raw.communitydragon.org/latest/cdragon/tft/en_us.json
 DEFAULT_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
 
 _PREFIX_RE = re.compile(
-    r"^(?:TFT\d*_|Set\d+_)?(?:Item_|Augment_|Trait_)|^(?:TFT\d*_|Set\d+_)",
+    r"^(?:TFT\d*_|Set\d+_|DA_(?:\d+_)?)(?:Item_|Augment_|Trait_)?|^(?:Item_|Augment_|Trait_)",
     re.IGNORECASE,
 )
 
