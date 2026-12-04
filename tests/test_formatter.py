@@ -208,3 +208,64 @@ def test_format_match_blocks_includes_summary_board_and_review_prompts(tmp_path:
     assert any("Last Round: 6-4" in t for t in texts)
     assert any("Active Traits: 4 Sniper, 2 Sentinel" in t for t in texts)
     assert any("Jinx 2★ [Guinsoo's Rageblade]" in t for t in texts)
+
+
+def test_format_match_strips_set19_postfix_from_traits_and_units(tmp_path: Path) -> None:
+    mapper = _make_mapper(tmp_path)
+    match = {
+        "metadata": {"match_id": "SG2_191919"},
+        "info": {
+            "game_datetime": 1733270400000,
+            "game_version": "Version 15.19",
+            "participants": [
+                {
+                    "puuid": "my-puuid",
+                    "placement": 1,
+                    "level": 9,
+                    "last_round": 37,
+                    "time_eliminated": 2220.0,
+                    "gold_left": 1,
+                    "players_eliminated": 2,
+                    "total_damage_to_players": 100,
+                    "augments": [],
+                    "traits": [
+                        {"name": "DA_Renegade19", "num_units": 4, "style": 3, "tier_current": 2},
+                        {"name": "DA_Juggernaut19", "num_units": 4, "style": 3, "tier_current": 2},
+                        {
+                            "name": "DA_DrMundo19_UniqueTrait",
+                            "num_units": 1,
+                            "style": 3,
+                            "tier_current": 1,
+                        },
+                    ],
+                    "units": [
+                        {
+                            "character_id": "DA_Pyke19",
+                            "tier": 2,
+                            "rarity": 2,
+                            "itemNames": ["TFT_Item_WarmogsArmor"],
+                        }
+                    ],
+                }
+            ],
+        },
+    }
+
+    props = format_match_properties(match, "my-puuid", mapper, title_property="Game")
+    blocks = format_match_blocks(match, "my-puuid", mapper)
+    texts = [
+        "".join(rt["text"]["content"] for rt in block[block["type"]]["rich_text"])
+        for block in blocks
+    ]
+
+    assert props["Game"]["title"][0]["text"]["content"] == "#1 — Juggernaut / Renegade"
+    assert [t["name"] for t in props["Traits"]["multi_select"]] == [
+        "Juggernaut",
+        "Renegade",
+        "Dr Mundo Unique Trait",
+    ]
+    assert props["Board"]["rich_text"][0]["text"]["content"] == "Pyke 2★ [Warmog's Armor]"
+    assert any(
+        "Active Traits: 4 Juggernaut, 4 Renegade, 1 Dr Mundo Unique Trait" in t for t in texts
+    )
+    assert any("Pyke 2★ [Warmog's Armor]" in t for t in texts)

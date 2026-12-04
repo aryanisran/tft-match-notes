@@ -21,6 +21,15 @@ _PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 
+_SET19_POSTFIX_RE = re.compile(r"(?:[\s_]|(?<=[a-zA-Z]))19(?=$|[\s_]|[A-Z])")
+
+
+def _strip_set19_postfix(text: str) -> str:
+    """Remove Set 19 numeric postfix tokens (e.g., `Pyke19`, `Renegade 19`, `DrMundo19_UniqueTrait`)."""
+    stripped = _SET19_POSTFIX_RE.sub("", text)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    return stripped or text
+
 
 def humanize_internal_id(raw_id: str) -> str:
     """Convert an internal Riot/CDragon ID into a readable fallback name."""
@@ -31,6 +40,8 @@ def humanize_internal_id(raw_id: str) -> str:
     stripped = _PREFIX_RE.sub("", cleaned)
     if stripped:
         cleaned = stripped
+
+    cleaned = _strip_set19_postfix(cleaned)
 
     cleaned = cleaned.replace("_", " ")
     cleaned = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", cleaned)
@@ -243,21 +254,23 @@ class CDragonMapper:
         """Translate an internal champion ID (e.g., `TFT13_Jinx`) to its display name."""
         if not character_id:
             return character_id
-        return (
+        resolved = (
             self.champions.get(character_id)
             or self._champions_lower.get(character_id.lower())
             or humanize_internal_id(character_id)
         )
+        return _strip_set19_postfix(resolved)
 
     def translate_trait(self, trait_id: str) -> str:
         """Translate an internal trait ID (e.g., `TFT13_Sniper`) to its display name."""
         if not trait_id:
             return trait_id
-        return (
+        resolved = (
             self.traits.get(trait_id)
             or self._traits_lower.get(trait_id.lower())
             or humanize_internal_id(trait_id)
         )
+        return _strip_set19_postfix(resolved)
 
     def translate_item(self, item_id: str) -> str:
         """Translate an internal item ID (e.g., `TFT_Item_GuinsoosRageblade`) to its display name."""

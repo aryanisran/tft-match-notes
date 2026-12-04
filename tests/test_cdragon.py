@@ -64,6 +64,37 @@ def test_humanize_internal_id_formats_unmapped_ids() -> None:
     assert humanize_internal_id("DarkFlight") == "Dark Flight"
 
 
+def test_humanize_internal_id_strips_set19_postfix() -> None:
+    assert humanize_internal_id("DA_Pyke19") == "Pyke"
+    assert humanize_internal_id("DA_Pyke_19") == "Pyke"
+    assert humanize_internal_id("DA_Renegade19") == "Renegade"
+    assert humanize_internal_id("DA_DemonVision19") == "Demon Vision"
+    assert humanize_internal_id("DA_DrMundo19_UniqueTrait") == "Dr Mundo Unique Trait"
+    assert humanize_internal_id("DA_Manager19_Emblem") == "Manager Emblem"
+    assert humanize_internal_id("DA_19_Ahri") == "Ahri"
+    assert humanize_internal_id("DA_Test190Trait") == "Test 190Trait"
+    assert humanize_internal_id("DA_Test219Trait") == "Test 219Trait"
+    assert humanize_internal_id("19") == "19"
+
+
+def test_mapper_strips_set19_postfix_from_traits_and_units(tmp_path: Path) -> None:
+    mapper = CDragonMapper(cache_path=tmp_path / "unused.json")
+    mapper._apply_mappings(
+        {
+            "champions": {"DA_Vayne19": "Vayne 19"},
+            "traits": {"DA_Juggernaut19": "Juggernaut 19"},
+            "items": {},
+            "augments": {},
+        }
+    )
+
+    assert mapper.translate_champion("DA_Vayne19") == "Vayne"
+    assert mapper.translate_champion("DA_Pyke19") == "Pyke"
+    assert mapper.translate_trait("DA_Juggernaut19") == "Juggernaut"
+    assert mapper.translate_trait("DA_Renegade19") == "Renegade"
+    assert mapper.translate_trait("DA_DrMundo19_UniqueTrait") == "Dr Mundo Unique Trait"
+
+
 def test_mapper_fetches_caches_and_reuses_fresh_cache(tmp_path: Path) -> None:
     calls = 0
 
