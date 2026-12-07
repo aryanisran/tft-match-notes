@@ -1,50 +1,34 @@
+<div align="center">
+
 # TFT Match Notes
+
+**Automatically pull recent Teamfight Tactics (TFT) matches from the Riot Games API, enrich internal IDs via CommunityDragon, and create structured match pages in Notion.**
+
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
+
+<img width="952" height="778" alt="image" src="https://github.com/user-attachments/assets/45d1092d-e7bd-46f4-9b0f-d248195e6db0" />
+
+
+</div>
+
+---
+
+## Overview
 
 Automatically pull recent **Teamfight Tactics (TFT)** matches from the Riot Games API, enrich internal IDs with human-readable names via CommunityDragon, and create structured match pages in a **Notion Database** for post-game review and note-taking.
 
-<img width="957" height="856" alt="image" src="https://github.com/user-attachments/assets/bb2e9aba-7c79-46b3-b03b-dfb57fea3d4e" />
+---
 
+## Getting Started
 
-## Project Structure
-
-```text
-tft-match-notes/
-├── .env                    # Secret keys & config (gitignored; copy from .env.example)
-├── .env.example            # Template for required environment variables
-├── .gitignore              # Ignores .env, caches, virtualenvs, and data/cdragon_cache.json
-├── LICENSE                 # MIT License
-├── pyproject.toml          # Project metadata, dependencies, and CLI entrypoint
-├── README.md               # Setup guide, Riot API notes, and Notion DB schema
-│
-├── data/
-│   ├── .gitkeep            # Keeps data/ tracked in git
-│   └── cdragon_cache.json  # Cached CommunityDragon ID-to-name mappings (generated at runtime)
-│
-├── src/
-│   ├── __init__.py         # Package metadata
-│   ├── main.py             # CLI entrypoint: fetch -> map -> deduplicate -> push
-│   ├── config.py           # Loads & validates .env configuration
-│   ├── riot_client.py      # Riot API client with rate-limit handling
-│   ├── cdragon.py          # CommunityDragon fetcher, cache, and ID translator
-│   ├── formatter.py        # Converts MatchDto into Notion properties & page blocks
-│   └── notion_sync.py      # Queries Notion DB for existing Match IDs & creates pages
-│
-└── tests/
-    ├── test_cdragon.py     # CommunityDragon parser, caching, and ID fallback tests
-    ├── test_config.py      # Environment validation and normalization tests
-    ├── test_formatter.py   # Notion property and page block formatting tests
-    ├── test_main.py        # Sync orchestration, deduplication, and dry-run tests
-    ├── test_notion_sync.py # Notion v3 data source & legacy DB query/create tests
-    └── test_riot_client.py # Riot routing, pacing, and retry handling tests
-```
-
-## Prerequisites
+### Prerequisites
 
 - **Python 3.11+**
 - A **Riot Games API key** (from the [Riot Developer Portal](https://developer.riotgames.com/))
 - A **Notion Internal Integration** token and a target **Notion Database** shared with that integration
 
-## Local Setup
+### Local Setup
 
 1. **Create and activate a virtual environment:**
 
@@ -86,11 +70,7 @@ tft-match-notes/
    | `NOTION_DATABASE_ID` | Yes | ID of the Notion database to sync match pages into. |
    | `CDRAGON_CACHE_PATH` | No | Custom path for the CommunityDragon cache JSON (default: `data/cdragon_cache.json`). |
 
-## Riot API Notes
-
-- **API Key Types:** Development keys expire every **24 hours**. For an ongoing personal tool, register for a **Personal API Key**, which does not expire.
-- **Rate Limits:** Both Development and Personal keys share rate limits of **20 requests / 1 second** and **100 requests / 2 minutes**.
-- **Data Scope & Limitations:** The post-game `TFT-MATCH-V1` endpoint returns end-of-game snapshots only—it does not include round-by-round combat logs, hex positioning, shop rolls, or unpicked augment options. Use the generated Notion page body to record those details manually.
+---
 
 ## Notion Setup
 
@@ -124,6 +104,16 @@ Each synced match page includes:
 - **Match Summary:** Placement, level, last round, duration, gold left, eliminations, total damage to players, active traits with counts, and augments.
 - **Final Board:** Units sorted by star tier and rarity with equipped items translated via CommunityDragon.
 - **Post-Game Review:** Empty sections for *Game Plan*, *Augment / Pivot Decisions*, and *Mistakes & Takeaways*.
+
+---
+
+## Riot API Notes
+
+- **API Key Types:** Development keys expire every **24 hours**. For an ongoing personal tool, register for a **Personal API Key**, which does not expire.
+- **Rate Limits:** Both Development and Personal keys share rate limits of **20 requests / 1 second** and **100 requests / 2 minutes**.
+- **Data Scope & Limitations:** The post-game `TFT-MATCH-V1` endpoint returns end-of-game snapshots only—it does not include round-by-round combat logs, hex positioning, shop rolls, or unpicked augment options. Use the generated Notion page body to record those details manually.
+
+---
 
 ## Usage
 
@@ -169,6 +159,8 @@ Force-refresh CommunityDragon mappings after a new TFT patch/set:
 python -m src.main --refresh-cdragon --count 10
 ```
 
+---
+
 ## Running Tests
 
 After installing dev dependencies (`pip install -e ".[dev]"`), run the offline unit test suite:
@@ -177,9 +169,48 @@ After installing dev dependencies (`pip install -e ".[dev]"`), run the offline u
 pytest -v
 ```
 
+---
+
+## Project Structure
+
+```text
+tft-match-notes/
+├── .env                    # Secret keys & config (gitignored; copy from .env.example)
+├── .env.example            # Template for required environment variables
+├── .gitignore              # Ignores .env, caches, virtualenvs, and data/cdragon_cache.json
+├── LICENSE                 # MIT License
+├── pyproject.toml          # Project metadata, dependencies, and CLI entrypoint
+├── README.md               # Setup guide, Riot API notes, and Notion DB schema
+│
+├── data/
+│   ├── .gitkeep            # Keeps data/ tracked in git
+│   └── cdragon_cache.json  # Cached CommunityDragon ID-to-name mappings (generated at runtime)
+│
+├── src/
+│   ├── __init__.py         # Package metadata
+│   ├── main.py             # CLI entrypoint: fetch -> map -> deduplicate -> push
+│   ├── config.py           # Loads & validates .env configuration
+│   ├── riot_client.py      # Riot API client with rate-limit handling
+│   ├── cdragon.py          # CommunityDragon fetcher, cache, and ID translator
+│   ├── formatter.py        # Converts MatchDto into Notion properties & page blocks
+│   └── notion_sync.py      # Queries Notion DB for existing Match IDs & creates pages
+│
+└── tests/
+    ├── test_cdragon.py     # CommunityDragon parser, caching, and ID fallback tests
+    ├── test_config.py      # Environment validation and normalization tests
+    ├── test_formatter.py   # Notion property and page block formatting tests
+    ├── test_main.py        # Sync orchestration, deduplication, and dry-run tests
+    ├── test_notion_sync.py # Notion v3 data source & legacy DB query/create tests
+    └── test_riot_client.py # Riot routing, pacing, and retry handling tests
+```
+
+---
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
+
+---
 
 ## Legal
 
