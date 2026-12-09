@@ -7,7 +7,8 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
-<img width="952" height="778" alt="image" src="https://github.com/user-attachments/assets/45d1092d-e7bd-46f4-9b0f-d248195e6db0" />
+<img width="952" height="771" alt="image" src="https://github.com/user-attachments/assets/b8d7ea0a-4ce9-4fd3-b7df-1ff81a3055c2" />
+
 
 
 </div>
