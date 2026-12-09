@@ -143,3 +143,16 @@ def test_notion_sync_legacy_database_fallback() -> None:
 
     sync.create_match_page({"Title": {"title": []}}, [])
     assert fake_client.pages.created[0]["parent"] == {"database_id": "db-legacy"}
+
+
+def test_get_existing_match_ids_empty_list_does_not_query() -> None:
+    schema = {
+        "Game": {"type": "title"},
+        "Match ID": {"type": "rich_text"},
+    }
+    fake_client = _FakeClientV3(schema, pages=[_page_with_match_id("SG2_1")])
+    sync = NotionSync("tok", "db-1", client=fake_client, min_request_interval=0.0)
+
+    assert sync.get_existing_match_ids([]) == set()
+    assert sync.get_existing_match_ids([""]) == set()
+    assert len(fake_client.data_sources.query_calls) == 0

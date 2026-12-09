@@ -192,6 +192,12 @@ class NotionSync:
         match_ids: Sequence[str] | None = None,
     ) -> set[str]:
         """Return Match IDs already present in the Notion database."""
+        unique_ids: list[str] | None = None
+        if match_ids is not None:
+            unique_ids = list(dict.fromkeys(mid for mid in match_ids if mid))
+            if not unique_ids:
+                return set()
+
         self._ensure_schema()
         if "Match ID" not in self._property_types:
             logger.warning(
@@ -203,8 +209,7 @@ class NotionSync:
         filter_key = "title" if match_id_type == "title" else "rich_text"
 
         pages: list[dict[str, Any]] = []
-        if match_ids:
-            unique_ids = list(dict.fromkeys(mid for mid in match_ids if mid))
+        if unique_ids is not None:
             for i in range(0, len(unique_ids), _NOTION_FILTER_OR_LIMIT):
                 batch = unique_ids[i : i + _NOTION_FILTER_OR_LIMIT]
                 filter_obj = {

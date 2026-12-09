@@ -145,6 +145,15 @@ def sync_matches(
     try:
         puuid = client.get_puuid(config.riot_game_name, config.riot_tag_line)
         match_ids = client.get_match_ids(puuid, count=count, start=start)
+        if not match_ids:
+            return SyncSummary(
+                fetched=0,
+                skipped=0,
+                created=0,
+                failed=0,
+                dry_run=dry_run,
+            )
+
         existing_ids = notion_client.get_existing_match_ids(match_ids)
 
         new_match_ids = [mid for mid in match_ids if mid not in existing_ids]

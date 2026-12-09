@@ -46,8 +46,10 @@ class _FakeNotionSync:
             "Board": "rich_text",
         }
         self.created_pages: list[str] = []
+        self.existing_calls: list[list[str] | None] = []
 
     def get_existing_match_ids(self, match_ids: list[str] | None = None) -> set[str]:
+        self.existing_calls.append(match_ids)
         return set(self.existing)
 
     def create_match_page(self, properties: dict[str, Any], children: list[dict[str, Any]]) -> dict[str, Any]:
@@ -183,3 +185,25 @@ def test_sync_matches_continues_on_per_match_failure(tmp_path: Path) -> None:
     assert summary.created == 1
     assert summary.failed == 1
     assert notion.created_pages == ["SG2_2"]
+
+
+def test_sync_matches_empty_match_ids_returns_early(tmp_path: Path) -> None:
+    riot = _FakeRiotClient(match_ids=[], matches={})
+    notion = _FakeNotionSync(existing=set())
+    mapper = _make_mapper(tmp_path)
+
+    summary = sync_matches(
+        _make_config(tmp_path),
+        count=20,
+        riot_client=riot,  # type: ignore[arg-type]
+        cdragon=mapper,
+        notion=notion,  # type: ignore[arg-type]
+    )
+
+    assert summary.fetched == 0
+    assert summary.skipped == 0
+    assert summary.created == 0
+    assert summary.failed == 0
+    assert summary.dry_run is False
+    assert notion.existing_calls == []
+    assert riot.fetched_matches == []
