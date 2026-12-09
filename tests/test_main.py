@@ -46,6 +46,7 @@ class _FakeNotionSync:
             "Board": "rich_text",
         }
         self.created_pages: list[str] = []
+        self.created_properties: list[dict[str, Any]] = []
         self.existing_calls: list[list[str] | None] = []
 
     def get_existing_match_ids(self, match_ids: list[str] | None = None) -> set[str]:
@@ -55,6 +56,7 @@ class _FakeNotionSync:
     def create_match_page(self, properties: dict[str, Any], children: list[dict[str, Any]]) -> dict[str, Any]:
         match_id = properties["Match ID"]["rich_text"][0]["text"]["content"]
         self.created_pages.append(match_id)
+        self.created_properties.append(properties)
         return {"id": f"page-{match_id}", "url": f"https://notion.so/{match_id}"}
 
 
@@ -207,3 +209,71 @@ def test_sync_matches_empty_match_ids_returns_early(tmp_path: Path) -> None:
     assert summary.dry_run is False
     assert notion.existing_calls == []
     assert riot.fetched_matches == []
+
+
+def test_sync_matches_patch_fallback_precedence(tmp_path: Path) -> None:
+    mapper = _make_mapper(tmp_path)
+
+    unreal_match = _make_match("SG2_unreal", 1)
+    unreal_match["info"]["game_version"] = "TFT Unreal Version ?.?.?.?"
+    unreal_match["info"]["tft_set_number"] = 19
+
+    legacy_match = _make_match("SG2_legacy", 2)
+    legacy_match["info"]["game_version"] = "Version 16.8"
+
+    # 1. No TFT_PATCH and no patch_override -> "Set 19"
+    notion_default = _FakeNotionSync(existing=set())
+    sync_matches(
+        _make_config(tmp_path),
+        count=1,
+        riot_client=_FakeRiotClient(["SG2_unreal"], {"SG2_unreal": unreal_match}),  # type: ignore[arg-type]
+        cdragon=mapper,
+        notion=notion_default,  # type: ignore[arg-type]
+    )
+    assert notion_default.created_properties[0]["Patch"]["select"]["name"] == "Set 19"
+
+    # 2. config.tft_patch set -> "19.1"
+    cfg_with_patch = Config(
+        riot_api_key="RGAPI-test",
+        riot_game_name="Player",
+        riot_tag_line="SG2",
+        riot_region="sea",
+        riot_platform="sg2",
+        notion_token="ntn_test",
+        notion_database_id="db-1",
+        cdragon_cache_path=tmp_path / "cache.json",
+        tft_patch="19.1",
+    )
+    notion_env = _FakeNotionSync(existing=set())
+    sync_matches(
+        cfg_with_patch,
+        count=1,
+        riot_client=_FakeRiotClient(["SG2_unreal"], {"SG2_unreal": unreal_match}),  # type: ignore[arg-type]
+        cdragon=mapper,
+        notion=notion_env,  # type: ignore[arg-type]
+    )
+    assert notion_env.created_properties[0]["Patch"]["select"]["name"] == "19.1"
+
+    # 3. patch_override overrides config.tft_patch -> "19.1b"
+    notion_cli = _FakeNotionSync(existing=set())
+    sync_matches(
+        cfg_with_patch,
+        count=1,
+        patch_override="19.1b",
+        riot_client=_FakeRiotClient(["SG2_unreal"], {"SG2_unreal": unreal_match}),  # type: ignore[arg-type]
+        cdragon=mapper,
+        notion=notion_cli,  # type: ignore[arg-type]
+    )
+    assert notion_cli.created_properties[0]["Patch"]["select"]["name"] == "19.1b"
+
+    # 4. Real numeric game_version takes precedence over patch_override -> "16.8"
+    notion_legacy = _FakeNotionSync(existing=set())
+    sync_matches(
+        cfg_with_patch,
+        count=1,
+        patch_override="19.1",
+        riot_client=_FakeRiotClient(["SG2_legacy"], {"SG2_legacy": legacy_match}),  # type: ignore[arg-type]
+        cdragon=mapper,
+        notion=notion_legacy,  # type: ignore[arg-type]
+    )
+    assert notion_legacy.created_properties[0]["Patch"]["select"]["name"] == "16.8"

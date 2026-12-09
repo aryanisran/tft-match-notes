@@ -17,21 +17,48 @@ _NOTION_SELECT_NAME_LIMIT = 100
 _PATCH_RELEASES_RE = re.compile(r"<Releases/(\d+\.\d+)>")
 _PATCH_VERSION_RE = re.compile(r"Version\s+(\d+\.\d+)")
 _PATCH_FALLBACK_RE = re.compile(r"(\d+\.\d+)")
+_SET_CORE_NAME_RE = re.compile(r"TFTSet(\d+)", re.IGNORECASE)
 
 
-def parse_patch(game_version: str | None) -> str:
-    """Extract a clean `X.Y` patch string from Riot's `info.game_version`."""
-    if not game_version or not game_version.strip():
-        return "Unknown"
+def parse_patch(
+    game_version: str | None,
+    *,
+    tft_set_number: int | str | None = None,
+    tft_set_core_name: str | None = None,
+    fallback_patch: str | None = None,
+) -> str:
+    """Extract a clean `X.Y` patch string from Riot's `info.game_version`.
 
-    text = game_version.strip()
-    for pattern in (_PATCH_RELEASES_RE, _PATCH_VERSION_RE, _PATCH_FALLBACK_RE):
-        match = pattern.search(text)
-        if match:
-            return match.group(1)
+    Falls back to ``fallback_patch`` (if provided), then ``Set <N>`` derived from
+    ``tft_set_number`` / ``tft_set_core_name``, and finally ``"Unknown"`` when
+    ``game_version`` is empty or lacks a numeric patch (e.g., ``"TFT Unreal Version ?.?.?.?"``).
+    """
+    if game_version and game_version.strip():
+        text = game_version.strip()
+        for pattern in (_PATCH_RELEASES_RE, _PATCH_VERSION_RE, _PATCH_FALLBACK_RE):
+            match = pattern.search(text)
+            if match:
+                return match.group(1)
 
-    sanitized = sanitize_select_option(text)
-    return sanitized or "Unknown"
+    if fallback_patch and fallback_patch.strip():
+        cleaned = sanitize_select_option(fallback_patch)
+        if cleaned:
+            return cleaned
+
+    set_num: int | None = None
+    if tft_set_number is not None and str(tft_set_number).strip().isdigit():
+        parsed_num = int(str(tft_set_number).strip())
+        if parsed_num > 0:
+            set_num = parsed_num
+    elif tft_set_core_name:
+        core_match = _SET_CORE_NAME_RE.search(tft_set_core_name)
+        if core_match:
+            set_num = int(core_match.group(1))
+
+    if set_num is not None:
+        return f"Set {set_num}"
+
+    return "Unknown"
 
 
 def sanitize_select_option(value: str) -> str:
@@ -160,6 +187,7 @@ def format_match_properties(
     *,
     title_property: str = "Title",
     property_types: Mapping[str, str] | None = None,
+    fallback_patch: str | None = None,
 ) -> dict[str, Any]:
     """Convert a Riot MatchDto payload into Notion page properties."""
     metadata = match.get("metadata") or {}
@@ -171,7 +199,12 @@ def format_match_properties(
     level = int(participant.get("level") or 0)
     last_round = int(participant.get("last_round") or 0)
     last_round_text = format_last_round(last_round)
-    patch = parse_patch(info.get("game_version"))
+    patch = parse_patch(
+        info.get("game_version"),
+        tft_set_number=info.get("tft_set_number"),
+        tft_set_core_name=info.get("tft_set_core_name"),
+        fallback_patch=fallback_patch,
+    )
     iso_date = _format_iso_datetime(info.get("game_datetime"))
 
     active_traits_with_counts = _sorted_active_traits(participant, mapper)

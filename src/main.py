@@ -62,6 +62,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Fetch and format matches without creating Notion pages",
     )
     parser.add_argument(
+        "--patch",
+        type=str,
+        default=None,
+        help="Fallback patch label when Riot game_version has no numeric patch (e.g., 19.1; overrides TFT_PATCH)",
+    )
+    parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
@@ -122,6 +128,7 @@ def sync_matches(
     start: int = 0,
     refresh_cdragon: bool = False,
     dry_run: bool = False,
+    patch_override: str | None = None,
     riot_client: RiotClient | None = None,
     cdragon: CDragonMapper | None = None,
     notion: NotionSync | None = None,
@@ -161,6 +168,7 @@ def sync_matches(
 
         title_prop = notion_client.title_property
         prop_types = notion_client.property_types
+        fallback_patch = (patch_override or "").strip() or config.tft_patch
 
         created = 0
         failed = 0
@@ -174,6 +182,7 @@ def sync_matches(
                     mapper,
                     title_property=title_prop,
                     property_types=prop_types,
+                    fallback_patch=fallback_patch,
                 )
                 blocks = format_match_blocks(match, puuid, mapper)
                 title = _extract_title_from_properties(properties, title_prop) or match_id
@@ -225,6 +234,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             start=args.start,
             refresh_cdragon=args.refresh_cdragon,
             dry_run=args.dry_run,
+            patch_override=args.patch,
         )
     except (RiotAPIError, ValueError) as exc:
         logger.error("Sync failed: %s", exc)

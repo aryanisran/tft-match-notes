@@ -32,17 +32,20 @@ def test_load_config_valid_normalizes_fields() -> None:
     assert cfg.notion_token == "ntn_test_token"
     assert cfg.notion_database_id == "db-1234"
     assert cfg.cdragon_cache_path == DEFAULT_CDRAGON_CACHE_PATH
+    assert cfg.tft_patch is None
 
 
 def test_load_config_optional_platform_and_custom_cache_path() -> None:
     env = _valid_env()
     env["RIOT_PLATFORM"] = "   "
     env["CDRAGON_CACHE_PATH"] = "custom/cache.json"
+    env["TFT_PATCH"] = " 19.1 "
 
     cfg = load_config(environ=env)
 
     assert cfg.riot_platform is None
     assert cfg.cdragon_cache_path == Path("custom/cache.json")
+    assert cfg.tft_patch == "19.1"
 
 
 def test_load_config_missing_required_vars_lists_all_missing() -> None:

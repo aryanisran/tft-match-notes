@@ -34,6 +34,7 @@ class Config:
     notion_token: str
     notion_database_id: str
     cdragon_cache_path: Path = DEFAULT_CDRAGON_CACHE_PATH
+    tft_patch: str | None = None
 
 
 def load_config(
@@ -89,6 +90,9 @@ def load_config(
     cache_raw = env.get("CDRAGON_CACHE_PATH", "").strip()
     cache_path = Path(cache_raw) if cache_raw else DEFAULT_CDRAGON_CACHE_PATH
 
+    tft_patch_raw = env.get("TFT_PATCH", "").strip()
+    tft_patch = tft_patch_raw or None
+
     return Config(
         riot_api_key=values["RIOT_API_KEY"],
         riot_game_name=values["RIOT_GAME_NAME"],
@@ -98,4 +102,5 @@ def load_config(
         notion_token=values["NOTION_TOKEN"],
         notion_database_id=values["NOTION_DATABASE_ID"],
         cdragon_cache_path=cache_path,
+        tft_patch=tft_patch,
     )

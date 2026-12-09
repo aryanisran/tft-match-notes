@@ -69,6 +69,7 @@ Automatically pull recent **Teamfight Tactics (TFT)** matches from the Riot Game
    | `NOTION_TOKEN` | Yes | Secret token for your Notion Internal Integration. |
    | `NOTION_DATABASE_ID` | Yes | ID of the Notion database to sync match pages into. |
    | `CDRAGON_CACHE_PATH` | No | Custom path for the CommunityDragon cache JSON (default: `data/cdragon_cache.json`). |
+   | `TFT_PATCH` | No | Fallback `Patch` label when Riot's `game_version` has no numeric patch (e.g., `19.1`); overridden by `--patch`. |
 
 ---
 
@@ -136,6 +137,7 @@ tft-match-notes
 | `--count N` | `20` | Number of recent matches to fetch (`1`–`100`). |
 | `--start N` | `0` | Match history pagination offset. |
 | `--dry-run` | `false` | Fetch, deduplicate, and print match previews without creating Notion pages. |
+| `--patch VALUE` | `none` | Fallback `Patch` label when Riot's `game_version` has no numeric patch (e.g., `19.1`; overrides `TFT_PATCH`, falls back to `Set <N>` if unset). |
 | `--refresh-cdragon` | `false` | Force refresh the local `data/cdragon_cache.json` cache (7-day TTL by default). |
 | `-v`, `--verbose` | `false` | Enable debug logging. |
 

@@ -102,6 +102,28 @@ def test_parse_patch_and_helpers() -> None:
     assert build_rich_text("") == []
 
 
+def test_parse_patch_unreal_placeholder_and_fallbacks() -> None:
+    assert parse_patch("TFT Unreal Version ?.?.?.?", tft_set_number=19) == "Set 19"
+    assert parse_patch("TFT Unreal Version ?.?.?.?", tft_set_core_name="TFTSet19") == "Set 19"
+    assert (
+        parse_patch(
+            "TFT Unreal Version ?.?.?.?",
+            tft_set_number=19,
+            fallback_patch="19.1",
+        )
+        == "19.1"
+    )
+    assert (
+        parse_patch(
+            "TFT Unreal Version 19.2.0",
+            tft_set_number=19,
+            fallback_patch="19.1",
+        )
+        == "19.2"
+    )
+    assert parse_patch("TFT Unreal Version ?.?.?.?") == "Unknown"
+
+
 def test_format_last_round() -> None:
     assert format_last_round(None) == "N/A"
     assert format_last_round(0) == "N/A"
@@ -269,3 +291,22 @@ def test_format_match_strips_set19_postfix_from_traits_and_units(tmp_path: Path)
         "Active Traits: 4 Juggernaut, 4 Renegade, 1 Dr Mundo Unique Trait" in t for t in texts
     )
     assert any("Pyke 2★ [Warmog's Armor]" in t for t in texts)
+
+
+def test_format_match_properties_patch_fallback_for_unreal_placeholder(tmp_path: Path) -> None:
+    mapper = _make_mapper(tmp_path)
+    match = _sample_match()
+    match["info"]["game_version"] = "TFT Unreal Version ?.?.?.?"
+    match["info"]["tft_set_number"] = 19
+    match["info"]["tft_set_core_name"] = "TFTSet19"
+
+    default_props = format_match_properties(match, "my-puuid", mapper)
+    assert default_props["Patch"]["select"]["name"] == "Set 19"
+
+    overridden_props = format_match_properties(
+        match,
+        "my-puuid",
+        mapper,
+        fallback_patch="19.1",
+    )
+    assert overridden_props["Patch"]["select"]["name"] == "19.1"
